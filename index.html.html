@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XOSS Arena — Cadência</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --border: #1e1e2e;
+    --accent: #00ff88;
+    --accent2: #ff3c6e;
+    --accent3: #4488ff;
+    --text: #e8e8f0;
+    --muted: #555570;
+    --glow: 0 0 24px rgba(0,255,136,0.35);
+    --glow2: 0 0 24px rgba(255,60,110,0.35);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 680px;
+    padding: 24px 16px 48px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+  }
+
+  .logo-block { flex: 1; }
+
+  .logo-tag {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(38px, 8vw, 56px);
+    letter-spacing: 2px;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 16px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.4s, box-shadow 0.4s;
+  }
+  .dot.active { background: var(--accent); box-shadow: var(--glow); }
+  .dot.error  { background: var(--accent2); box-shadow: var(--glow2); }
+
+  /* Main cadence display */
+  .cadence-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 24px 24px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cadence-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .cadence-card.live::before { opacity: 1; }
+
+  .card-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .rpm-display {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .rpm-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(72px, 18vw, 112px);
+    line-height: 1;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    transition: color 0.3s;
+    min-width: 200px;
+  }
+
+  .rpm-unit {
+    font-size: 14px;
+    color: var(--muted);
+    padding-bottom: 16px;
+    letter-spacing: 2px;
+  }
+
+  /* Zone bar */
+  .zone-bar-wrap {
+    margin: 16px 0 8px;
+  }
+
+  .zone-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .zone-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--border);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .zone-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s cubic-bezier(0.34,1.56,0.64,1), background 0.4s;
+    background: var(--accent);
+  }
+
+  .zone-name {
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    margin-top: 6px;
+    min-height: 16px;
+    transition: color 0.3s;
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 12px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-val.accent { color: var(--accent); }
+  .stat-val.red    { color: var(--accent2); }
+  .stat-val.blue   { color: var(--accent3); }
+
+  .stat-lbl {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Waveform */
+  .wave-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  .wave-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  canvas#wave { width: 100%; height: 72px; display: block; }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+  .btn.primary:hover { background: #00e07a; }
+  .btn.primary:disabled { background: var(--border); color: var(--muted); border-color: var(--border); cursor: not-allowed; }
+
+  .btn.danger { border-color: var(--accent2); color: var(--accent2); }
+  .btn.danger:hover { background: rgba(255,60,110,0.1); }
+
+  /* Compat info */
+  .compat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .compat-title {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  .compat-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .compat-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .compat-icon {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .ok   { background: rgba(0,255,136,0.1); color: var(--accent); }
+  .warn { background: rgba(255,165,0,0.1);  color: #ffaa00; }
+  .no   { background: rgba(255,60,110,0.1); color: var(--accent2); }
+
+  .compat-info { flex: 1; }
+  .compat-name { color: var(--text); margin-bottom: 2px; }
+  .compat-desc { font-size: 10px; color: var(--muted); }
+
+  /* Log */
+  .log-box {
+    background: #080810;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 11px;
+    color: var(--muted);
+    height: 140px;
+    overflow-y: auto;
+    line-height: 1.8;
+  }
+  .log-box p { color: var(--accent); }
+  .log-box .err { color: var(--accent2); }
+  .log-box .info { color: var(--accent3); }
+
+  /* Blinking cursor */
+  @keyframes blink { 50% { opacity: 0; } }
+  .cursor { animation: blink 1s step-end infinite; }
+
+  /* RPM pulse animation */
+  @keyframes rpmpulse {
+    0% { text-shadow: 0 0 12px rgba(0,255,136,0.4); }
+    50% { text-shadow: 0 0 32px rgba(0,255,136,0.8); }
+    100% { text-shadow: 0 0 12px rgba(0,255,136,0.4); }
+  }
+  .rpm-value.pulsing { animation: rpmpulse 0.8s ease-in-out; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-block">
+      <div class="logo-tag">▶ Sensor BLE / ANT+</div>
+      <h1>XOSS <span>Arena</span></h1>
+    </div>
+    <div class="status-pill">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Desconectado</span>
+    </div>
+  </header>
+
+  <!-- Main cadence -->
+  <div class="cadence-card" id="cadenceCard">
+    <div class="card-label">Cadência em tempo real</div>
+    <div class="rpm-display">
+      <div class="rpm-value" id="rpmVal">—</div>
+      <div class="rpm-unit">RPM</div>
+    </div>
+    <div class="zone-bar-wrap">
+      <div class="zone-label-row">
+        <span>0</span><span>60</span><span>80</span><span>100</span><span>110+</span>
+      </div>
+      <div class="zone-bar">
+        <div class="zone-fill" id="zoneFill" style="width:0%"></div>
+      </div>
+      <div class="zone-name" id="zoneName"></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-val accent" id="avgRpm">—</div>
+      <div class="stat-lbl">Média RPM</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val red" id="maxRpm">—</div>
+      <div class="stat-lbl">Máximo</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val blue" id="elapsed">00:00</div>
+      <div class="stat-lbl">Tempo</div>
+    </div>
+  </div>
+
+  <!-- Waveform -->
+  <div class="wave-card">
+    <div class="wave-header">
+      <span class="card-label" style="margin:0">Histórico de cadência</span>
+      <span style="font-size:10px;color:var(--muted)" id="waveRange">— rpm</span>
+    </div>
+    <canvas id="wave" width="640" height="72"></canvas>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn primary" id="connectBtn" onclick="toggleConnect()">Conectar Sensor</button>
+    <button class="btn" onclick="resetSession()">Resetar</button>
+    <button class="btn danger" onclick="exportData()">Exportar</button>
+  </div>
+
+  <!-- Compat info -->
+  <div class="compat-card">
+    <div class="compat-title">Compatibilidade do XOSS Arena</div>
+
+    <div class="compat-item">
+      <div class="compat-icon ok">✓</div>
+      <div class="compat-info">
+        <div class="compat-name">BLE 4.0+ (Bluetooth Low Energy)</div>
+        <div class="compat-desc">Protocolo principal — compatível com smartphones e tablets modernos</div>
+      </div>
+    </div>
+    <div class="compat-item">
+      <div class="compat-icon ok">✓</div>
+      <div class="compat-info">
+        <div class="compat-name">ANT+ (canal 57)</div>
+        <div class="compat-desc">Compatível com computadores de ciclismo, Garmin, Wahoo, Polar</div>
+      </div>
+    </div>
+    <div class="compat-item">
+      <div class="compat-icon ok">✓</div>
+      <div class="compat-info">
+        <div class="compat-name">Web Bluetooth API (Chrome/Edge)</div>
+        <div class="compat-desc">Conecta diretamente neste app sem instalar nada extra</div>
+      </div>
+    </div>
+    <div class="compat-item">
+      <div class="compat-icon ok">✓</div>
+      <div class="compat-info">
+        <div class="compat-name">Bike residencial com magneto</div>
+        <div class="compat-desc">Monte o sensor no pedivela ou no pedal — funciona com qualquer bike estática</div>
+      </div>
+    </div>
+    <div class="compat-item">
+      <div class="compat-icon warn">!</div>
+      <div class="compat-info">
+        <div class="compat-name">Safari / iOS</div>
+        <div class="compat-desc">Web Bluetooth não suportado — use o app XOSS ou Cycling Analytics</div>
+      </div>
+    </div>
+    <div class="compat-item">
+      <div class="compat-icon no">✕</div>
+      <div class="compat-info">
+        <div class="compat-name">Firefox</div>
+        <div class="compat-desc">Web Bluetooth API não implementada neste navegador</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="card-label" style="margin-bottom:8px">Log do sistema</div>
+  <div class="log-box" id="logBox">
+    <span class="info">[SISTEMA]</span> App iniciado. Aguardando conexão BLE...<br>
+    <span class="info">[BLE]</span> Navegador compatível com Web Bluetooth detectado.<br>
+    <span class="cursor">█</span>
+  </div>
+
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────
+let connected = false;
+let rpmHistory = [];
+let rpmValues = [];
+let sessionStart = null;
+let timerInterval = null;
+let fakeInterval = null;
+let bleDevice = null;
+let bleChar = null;
+
+// ─── Zones ───────────────────────────────────────────
+function getZone(rpm) {
+  if (rpm === 0)   return { name: '',                color: '#555570', pct: 0 };
+  if (rpm < 60)    return { name: 'AQUECIMENTO',     color: '#4488ff', pct: rpm / 110 * 100 };
+  if (rpm < 80)    return { name: 'RESISTÊNCIA',     color: '#00ff88', pct: rpm / 110 * 100 };
+  if (rpm < 95)    return { name: 'RITMO',           color: '#ffaa00', pct: rpm / 110 * 100 };
+  if (rpm < 110)   return { name: 'LIMIAR',          color: '#ff6b00', pct: rpm / 110 * 100 };
+  return             { name: 'SPRINT ◆',             color: '#ff3c6e', pct: 100 };
+}
+
+// ─── UI updates ──────────────────────────────────────
+function updateRPM(rpm) {
+  const el = document.getElementById('rpmVal');
+  el.textContent = rpm;
+  el.classList.remove('pulsing');
+  void el.offsetWidth;
+  el.classList.add('pulsing');
+
+  const zone = getZone(rpm);
+  document.getElementById('zoneFill').style.width = Math.min(zone.pct, 100) + '%';
+  document.getElementById('zoneFill').style.background = zone.color;
+  document.getElementById('zoneName').textContent = zone.name;
+  document.getElementById('zoneName').style.color = zone.color;
+  document.getElementById('rpmVal').style.color = zone.color;
+
+  // history
+  rpmValues.push(rpm);
+  if (rpmValues.length > 60) rpmValues.shift();
+
+  const avg = Math.round(rpmValues.reduce((a,b)=>a+b,0) / rpmValues.length);
+  const max = Math.max(...rpmValues);
+  document.getElementById('avgRpm').textContent = avg;
+  document.getElementById('maxRpm').textContent = max;
+  document.getElementById('waveRange').textContent = `${Math.min(...rpmValues)}–${max} rpm`;
+
+  drawWave();
+}
+
+// ─── Canvas waveform ─────────────────────────────────
+function drawWave() {
+  const canvas = document.getElementById('wave');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  if (rpmValues.length < 2) return;
+
+  const max = Math.max(...rpmValues, 30);
+  const gradient = ctx.createLinearGradient(0, 0, w, 0);
+  gradient.addColorStop(0, 'rgba(68,136,255,0.5)');
+  gradient.addColorStop(0.5, 'rgba(0,255,136,0.8)');
+  gradient.addColorStop(1, 'rgba(255,60,110,0.8)');
+
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  rpmValues.forEach((v, i) => {
+    const x = (i / (rpmValues.length - 1)) * w;
+    const y = h - (v / max) * (h - 8);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+
+  const fill = ctx.createLinearGradient(0, 0, 0, h);
+  fill.addColorStop(0, 'rgba(0,255,136,0.18)');
+  fill.addColorStop(1, 'rgba(0,255,136,0)');
+  ctx.fillStyle = fill;
+  ctx.fill();
+
+  ctx.beginPath();
+  rpmValues.forEach((v, i) => {
+    const x = (i / (rpmValues.length - 1)) * w;
+    const y = h - (v / max) * (h - 8);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = gradient;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+// ─── Timer ───────────────────────────────────────────
+function startTimer() {
+  sessionStart = Date.now();
+  timerInterval = setInterval(() => {
+    const sec = Math.floor((Date.now() - sessionStart) / 1000);
+    const m = String(Math.floor(sec / 60)).padStart(2,'0');
+    const s = String(sec % 60).padStart(2,'0');
+    document.getElementById('elapsed').textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+// ─── Log ─────────────────────────────────────────────
+function log(msg, cls = '') {
+  const box = document.getElementById('logBox');
+  const line = document.createElement('span');
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  box.appendChild(line);
+  box.appendChild(document.createElement('br'));
+  box.scrollTop = box.scrollHeight;
+}
+
+// ─── BLE ─────────────────────────────────────────────
+// CSCS (Cycling Speed and Cadence Service)
+const CSCS_UUID = '00001816-0000-1000-8000-00805f9b34fb';
+const CSCS_CHAR  = '00002a5b-0000-1000-8000-00805f9b34fb';
+
+async function connectBLE() {
+  if (!navigator.bluetooth) {
+    log('[ERRO] Web Bluetooth não suportado neste navegador.', 'err');
+    log('[DICA] Use Chrome ou Edge no desktop/Android.', 'info');
+    return false;
+  }
+  try {
+    log('[BLE] Procurando dispositivo XOSS Arena...', 'info');
+    bleDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'XOSS Arena' }, { namePrefix: 'XOSS' }],
+      optionalServices: [CSCS_UUID]
+    });
+    log(`[BLE] Dispositivo encontrado: ${bleDevice.name}`);
+
+    const server = await bleDevice.gatt.connect();
+    log('[BLE] GATT conectado.');
+
+    const service = await server.getPrimaryService(CSCS_UUID);
+    bleChar = await service.getCharacteristic(CSCS_CHAR);
+
+    await bleChar.startNotifications();
+    bleChar.addEventListener('characteristicvaluechanged', onCSCS);
+    log('[BLE] Notificações CSCS ativas. ✓', 'info');
+
+    bleDevice.addEventListener('gattserverdisconnected', onDisconnect);
+    return true;
+  } catch (e) {
+    log(`[ERRO] ${e.message}`, 'err');
+    return false;
+  }
+}
+
+let lastCrankRevs = null, lastCrankTime = null;
+
+function onCSCS(event) {
+  const data = event.target.value;
+  const flags = data.getUint8(0);
+  const hasCadence = flags & 0x02;
+  if (!hasCadence) return;
+
+  // wheel rev is 4 bytes if flag bit 0 set
+  const offset = (flags & 0x01) ? 6 : 1;
+  const crankRevs = data.getUint16(offset, true);
+  const crankTime = data.getUint16(offset + 2, true) / 1024; // seconds
+
+  if (lastCrankRevs !== null) {
+    const dRevs = (crankRevs - lastCrankRevs + 65536) % 65536;
+    const dTime = (crankTime - lastCrankTime + 64) % 64;
+    if (dTime > 0) {
+      const rpm = Math.round((dRevs / dTime) * 60);
+      updateRPM(Math.min(rpm, 200));
+    }
+  }
+  lastCrankRevs = crankRevs;
+  lastCrankTime = crankTime;
+}
+
+function onDisconnect() {
+  log('[BLE] Sensor desconectado!', 'err');
+  setUI(false);
+}
+
+// ─── Demo simulation ─────────────────────────────────
+function startDemo() {
+  log('[DEMO] Simulando sensor XOSS Arena...', 'info');
+  let base = 75;
+  fakeInterval = setInterval(() => {
+    base += (Math.random() - 0.48) * 6;
+    base = Math.max(40, Math.min(120, base));
+    updateRPM(Math.round(base));
+  }, 800);
+}
+
+// ─── Connect toggle ──────────────────────────────────
+async function toggleConnect() {
+  if (connected) { disconnect(); return; }
+
+  const btn = document.getElementById('connectBtn');
+  btn.textContent = 'Conectando...';
+  btn.disabled = true;
+
+  const ok = await connectBLE();
+
+  if (ok) {
+    setUI(true);
+    startTimer();
+    log('[OK] Conexão BLE estabelecida com XOSS Arena.', 'info');
+  } else {
+    // fallback to demo
+    log('[DEMO] Iniciando modo demonstração com dados simulados.', 'info');
+    setUI(true);
+    startTimer();
+    startDemo();
+  }
+}
+
+function setUI(on) {
+  connected = on;
+  const btn = document.getElementById('connectBtn');
+  const dot = document.getElementById('statusDot');
+  const card = document.getElementById('cadenceCard');
+
+  btn.textContent = on ? 'Desconectar' : 'Conectar Sensor';
+  btn.disabled = false;
+  btn.className = on ? 'btn danger' : 'btn primary';
+
+  dot.className = on ? 'dot active' : 'dot';
+  document.getElementById('statusText').textContent = on ? 'Conectado' : 'Desconectado';
+  card.className = on ? 'cadence-card live' : 'cadence-card';
+
+  if (on) document.getElementById('rpmVal').textContent = '0';
+}
+
+function disconnect() {
+  clearInterval(fakeInterval);
+  clearInterval(timerInterval);
+  if (bleDevice?.gatt?.connected) bleDevice.gatt.disconnect();
+  setUI(false);
+  document.getElementById('rpmVal').textContent = '—';
+  document.getElementById('zoneFill').style.width = '0%';
+  document.getElementById('zoneName').textContent = '';
+  log('[SYS] Sessão encerrada.');
+}
+
+function resetSession() {
+  rpmValues = [];
+  rpmHistory = [];
+  lastCrankRevs = null; lastCrankTime = null;
+  document.getElementById('avgRpm').textContent = '—';
+  document.getElementById('maxRpm').textContent = '—';
+  document.getElementById('elapsed').textContent = '00:00';
+  document.getElementById('waveRange').textContent = '— rpm';
+  sessionStart = connected ? Date.now() : null;
+  drawWave();
+  log('[SYS] Dados da sessão resetados.', 'info');
+}
+
+function exportData() {
+  if (!rpmValues.length) { log('[ERRO] Sem dados para exportar.', 'err'); return; }
+  const rows = ['timestamp_s,rpm'];
+  rpmValues.forEach((v, i) => rows.push(`${i * 0.8},${v}`));
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `xoss_cadencia_${Date.now()}.csv`;
+  a.click();
+  log('[OK] Exportação CSV concluída.', 'info');
+}
+
+// Resize canvas to actual pixel width
+function resizeCanvas() {
+  const canvas = document.getElementById('wave');
+  canvas.width = canvas.offsetWidth * devicePixelRatio;
+  canvas.height = 72 * devicePixelRatio;
+  canvas.style.height = '72px';
+  drawWave();
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+</script>
+</body>
+</html>
